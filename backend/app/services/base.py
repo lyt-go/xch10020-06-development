@@ -58,17 +58,27 @@ class BaseModuleService:
         rows = store.rows(self.MODULE)
         entry = {"id": max((int(row.get("id", 0)) for row in rows), default=0) + 1}
         entry.update({field: values.get(field) for field in self.LIST_FIELDS})
+        # 领域扩展字段（如土样的所属项目）不在通用列里，也一并保留，
+        # 否则跨模块核对时项目归属会丢失。
+        for key, value in values.items():
+            if key not in entry and key not in ("id", "status", "pending", "abnormal"):
+                entry[key] = value
         entry["status"] = self.STATUS_ORDER[0]
         entry["pending"] = True
         entry["abnormal"] = False
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self, entry_id: int, action: str, values: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, str]:
         with store.edit(self.MODULE):
-            return self._run_action(entry_id, action)
+            return self._run_action(entry_id, action, values or {})
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def _run_action(
+        self, entry_id: int, action: str, values: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, str]:
+        values = values or {}
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"

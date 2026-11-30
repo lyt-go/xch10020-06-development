@@ -32,16 +32,31 @@ class Store:
 
     @contextmanager
     def edit(self, module):
+        """Edit one module. Kept for callers that only touch a single module."""
+        with self.edit_many([module]) as records:
+            yield records[module]
+
+    @contextmanager
+    def edit_many(self, modules):
+        """Edit several modules in one write transaction.
+
+        Handover acceptance needs to update the acceptance form, the sample
+        register and (on submission) inspect both atomically.  Holding a single
+        BEGIN IMMEDIATE transaction also serialises two retries carrying the
+        same handover number, so a dropped response cannot create a second form.
+        """
+        names = list(dict.fromkeys(modules))
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            records = {name: self.read(db, name) for name in names}
+            token = self.active.set((db, records))
             try:
-                yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                yield records
+                for name, rows in records.items():
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(rows, ensure_ascii=False), name),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -58,8 +73,10 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, records = active
+            if module in records:
+                return records[module]
+            return self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

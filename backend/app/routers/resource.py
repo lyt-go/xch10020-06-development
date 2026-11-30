@@ -94,5 +94,29 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    entry, message = service.run_action(
+        entry_id, payload.action.strip(), payload.values)
+    return ActionResult(ok=entry is not None, message=message, entry=entry)
+
+
+@router.post("/{module}/handover", response_model=ActionResult)
+def submit_handover(module: str, payload: EntryPayload) -> ActionResult:
+    """批量送检：按交接编号幂等提交，返回本次实际交付与试验室可接收范围。
+
+    断线后重投同一交接编号得到同一张受理单，不会增发。
+    """
+    service = require_service(module)
+    if not hasattr(service, "submit_handover"):
+        raise HTTPException(status_code=404, detail=f"{module} 不支持批量送检")
+    entry, message = service.submit_handover(payload.values)
+    return ActionResult(ok=entry is not None, message=message, entry=entry)
+
+
+@router.get("/{module}/handover/{handover_no}", response_model=ActionResult)
+def lookup_handover(module: str, handover_no: str) -> ActionResult:
+    """按交接编号回查实际受理结果和已保存的收样范围。"""
+    service = require_service(module)
+    if not hasattr(service, "lookup_handover"):
+        raise HTTPException(status_code=404, detail=f"{module} 不支持受理单回查")
+    entry, message = service.lookup_handover(handover_no)
     return ActionResult(ok=entry is not None, message=message, entry=entry)

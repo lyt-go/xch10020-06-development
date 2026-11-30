@@ -1,6 +1,6 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type { ActionResult, EntryRow, HandoverForm, OverviewResult, PageResult } from '@/data/types'
 
 export { moduleMeta }
 
@@ -38,12 +38,38 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  values: Record<string, string> = {},
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, values }),
   })
   return await response.json()
+}
+
+/** 批量送检：同一交接编号重投返回原受理单，不会增发。 */
+export async function submitHandover(
+  values: Record<string, string>,
+): Promise<ActionResult> {
+  const response = await request('/api/handover_form/handover', {
+    method: 'POST',
+    body: JSON.stringify({ values }),
+  })
+  if (!response.ok) throw new Error('送检受理单提交失败')
+  return await response.json()
+}
+
+/** 断线后按交接编号回查实际受理结果和已保存的收样范围。 */
+export async function lookupHandover(handoverNo: string): Promise<ActionResult> {
+  const response = await request(
+    `/api/handover_form/handover/${encodeURIComponent(handoverNo)}`,
+  )
+  if (!response.ok) throw new Error('受理单回查失败')
+  return await response.json()
+}
+
+export function asHandover(entry: EntryRow | HandoverForm | null | undefined): HandoverForm | null {
+  return (entry as HandoverForm | null | undefined) ?? null
 }
 
 export async function downloadEntries(

@@ -251,3 +251,53 @@ h2 {
     max-height: 90dvh;
   }
 }
+
+/* 送检受理单 */
+.handover-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.handover-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+.handover-card h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.handover-card .create-field textarea {
+  width: 100%;
+  font: inherit;
+  border: 1px solid #9eafa4;
+  border-radius: 6px;
+  padding: 8px;
+  resize: vertical;
+}
+.handover-card .dag-detail {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  border: 0;
+  padding: 0 0 8px;
+  background: none;
+}
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0 0 12px;
+}
+.data-table tr.clickable {
+  cursor: pointer;
+}
+.data-table tr.clickable:hover {
+  background: #f3f7f3;
+}
+@media (max-width: 900px) {
+  .handover-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
